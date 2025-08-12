@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->bigInteger('balance')->default(0);
-        });
+       Schema::table('users', function (Blueprint $t) {
+      if (!Schema::hasColumn('users', 'balance')) {
+        $t->bigInteger('balance')->default(0); // cents
+      }
+    });
     }
 
     /**
@@ -22,7 +24,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('balance');
+             Schema::table('users', fn (Blueprint $t) => $t->dropColumn('balance'));
         });
     }
 };
