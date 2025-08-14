@@ -9,6 +9,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\TradeController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\PayoutProfileController;
+use App\Http\Controllers\UserAdminController;
 
 Route::post('register', [AuthController::class, 'register']);
 Route::post('login',    [AuthController::class, 'login']);
@@ -27,6 +28,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('payout-profile', [PayoutProfileController::class, 'show']);
 Route::put('payout-profile', [PayoutProfileController::class, 'upsert']);
+
+// Admin-only endpoints
+    Route::middleware('admin')->group(function () {
+        Route::get('admin/users', [UserAdminController::class, 'index']);
+        Route::patch('admin/users/{id}/toggle-active', [UserAdminController::class, 'toggleActive']);
+    });
 });
 
 

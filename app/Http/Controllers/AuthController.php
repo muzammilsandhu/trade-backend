@@ -8,42 +8,72 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function register(Request $r) {
+    public function register(Request $r)
+    {
         $data = $r->validate([
-            'name' => 'required|string',
-            'email' => 'required|email|unique:users',
+            'name'     => 'required|string',
+            'email'    => 'required|email|unique:users',
             'password' => 'required|string|min:6',
-            'role' => 'in:user,admin'
+            'role'     => 'in:user,admin', // optional
         ]);
 
         $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
+            'name'     => $data['name'],
+            'email'    => $data['email'],
             'password' => Hash::make($data['password']),
+            // defaults from model: role=user, active=true
         ]);
 
-        if (isset($data['role'])) { $user->role = $data['role']; $user->save(); }
+        if (isset($data['role'])) {
+            $user->role = $data['role'];
+            $user->save();
+        }
 
         $token = $user->createToken('api')->plainTextToken;
-        return response()->json(['user' => $user, 'token' => $token], 201);
+
+        return response()->json([
+            'user'  => $user->only(['id','name','email','role','active','created_at']),
+            'token' => $token,
+        ], 201);
     }
 
-    public function login(Request $r) {
-        $r->validate(['email'=>'required|email', 'password'=>'required']);
+    public function login(Request $r)
+    {
+        $r->validate(['email' => 'required|email', 'password' => 'required']);
+
         $user = User::where('email', $r->email)->first();
 
         if (!$user || !Hash::check($r->password, $user->password)) {
             return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
+        if (!$user->active) {
+            return response()->json(['message' => 'Account disabled'], 403);
+        }
+
+        // Optional: revoke previous tokens to keep one active session
+        // $user->tokens()->delete();
+
         $token = $user->createToken('api')->plainTextToken;
-        return response()->json(['user' => $user, 'token' => $token]);
+
+        return response()->json([
+            'user'  => $user->only(['id','name','email','role','active','created_at']),
+            'token' => $token,
+        ]);
     }
 
-    public function me(Request $r) { return $r->user(); }
+    public function me(Request $r)
+    {
+        $u = $r->user();
 
-    public function logout(Request $r) {
-        $r->user()->currentAccessToken()->delete();
+        return response()->json(
+            $u ? $u->only(['id','name','email','role','active','created_at']) : null
+        );
+    }
+
+    public function logout(Request $r)
+    {
+        $r->user()->currentAccessToken()?->delete();
         return response()->noContent();
     }
 }
