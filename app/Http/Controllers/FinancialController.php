@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Transaction;
-use App\Models\PayoutProfile; // <-- add this
+use App\Models\PayoutProfile;
 
 class FinancialController extends Controller
 {
@@ -16,25 +16,33 @@ class FinancialController extends Controller
         $size = max(1, min(100, (int)$req->query('size', 8)));
         $skip = ($page - 1) * $size;
 
-        $q = Transaction::where('user_id', $u->id)->orderBy('time', 'desc');
+        $q = Transaction::where('user_id', $u->id)
+            ->orderBy('time', 'desc')
+            ->orderBy('id', 'desc');
+
         $total = (clone $q)->count();
         $txns  = $q->skip($skip)->take($size)->get();
 
-        // TODO: compute these if/when you track realized/unrealized P&L
         $todayProfit = 0;
         $grossProfit = 0;
         $pendingClr  = 0;
 
-        // Pull the saved payout profile (masked values for display)
         $payout = PayoutProfile::where('user_id', $u->id)->first();
+
+        // NEW: flag to let FE set score=100 after any successful deposit
+        $hasAnyCompletedDeposit = Transaction::where('user_id', $u->id)
+            ->where('type', 'deposit')
+            ->where('status', 'completed')
+            ->exists();
 
         return response()->json([
             'summary' => [
-                'balance'           => $u->balance / 100,
+                'balance'           => ($u->balance ?? 0) / 100,
                 'todayProfit'       => $todayProfit,
                 'grossProfit'       => $grossProfit,
-                'withdrawable'      => ($u->balance - $pendingClr) / 100,
+                'withdrawable'      => (($u->balance ?? 0) - $pendingClr) / 100,
                 'pendingClearance'  => $pendingClr / 100,
+                'hasAnyCompletedDeposit' => $hasAnyCompletedDeposit, // NEW
             ],
 
             'payoutProfile' => $payout ? [
@@ -61,10 +69,10 @@ class FinancialController extends Controller
 
             'transactions' => $txns->map(fn ($t) => [
                 'id'     => $t->id,
-                'time'   => $t->time,                 // cast to datetime in model -> JSON string
+                'time'   => $t->time,
                 'type'   => $t->type,
                 'method' => $t->method,
-                'amount' => $t->amount_cents / 100,   // USD (+/-)
+                'amount' => $t->amount_cents / 100,
                 'status' => $t->status,
                 'note'   => $t->note,
             ]),

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Deposit;
+use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,12 +31,34 @@ class StripeWebhookController extends Controller
                 $depositId = $pi->metadata->deposit_id ?? null;
 
                 if ($depositId) {
-                    DB::transaction(function () use ($depositId) {
+                    DB::transaction(function () use ($depositId, $pi) {
+                        /** @var Deposit|null $dep */
                         $dep = Deposit::whereKey($depositId)->lockForUpdate()->first();
-                        if ($dep && $dep->status !== 'succeeded') {
-                            $dep->user()->increment('balance', $dep->net);
-                            $dep->update(['status' => 'succeeded']);
+                        if (!$dep || $dep->status === 'succeeded') {
+                            return; // idempotent
                         }
+
+                        /** @var User $user */
+                        $user = User::lockForUpdate()->find($dep->user_id);
+                        if (!$user) return;
+
+                        // credit user (cents)
+                        $user->balance = (int)($user->balance ?? 0) + (int)$dep->net;
+                        $user->save();
+
+                        // write transaction
+                        Transaction::create([
+                            'user_id'      => $user->id,
+                            'time'         => now(),
+                            'type'         => 'deposit',
+                            'method'       => 'card',
+                            'amount_cents' => (int)$dep->net,
+                            'status'       => 'completed',
+                            'note'         => 'Stripe PI '.$pi->id,
+                        ]);
+
+                        // mark deposit done
+                        $dep->update(['status' => 'succeeded']);
                     });
                 }
                 break;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Deposit;
 use App\Models\User;
+use App\Models\Transaction;
 use App\Support\Deposits as Dep;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,6 @@ class DepositController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        // Prevent public users from self-selecting 'wallet' (instant credit)
         if ($data['method'] === 'wallet' && !($user->is_admin ?? false)) {
             abort(403, 'Wallet top-up not allowed.');
         }
@@ -47,8 +47,6 @@ class DepositController extends Controller
 
         if ($data['method'] === 'card') {
             $stripe = new StripeClient(config('services.stripe.secret'));
-
-            // Optional: guard against accidental double-creates
             $idempotencyKey = 'dep_'.$deposit->id;
 
             $pi = $stripe->paymentIntents->create([
@@ -105,8 +103,19 @@ We will credit your balance once received.",
         }
 
         // Internal instant top‑up (admin/system only)
-        DB::transaction(function () use ($user, $deposit) {
-            $user->increment('balance', $deposit->net); // balance in cents
+        DB::transaction(function () use ($user, $deposit, $reference) {
+            $user->increment('balance', (int)$deposit->net);
+
+            Transaction::create([
+                'user_id'      => $user->id,
+                'time'         => now(),
+                'type'         => 'deposit',
+                'method'       => 'wallet',
+                'amount_cents' => (int)$deposit->net,
+                'status'       => 'completed',
+                'note'         => 'Wallet top‑up '.$reference,
+            ]);
+
             $deposit->update(['status' => 'succeeded']);
         });
 
@@ -124,7 +133,7 @@ We will credit your balance once received.",
     public function show(string $reference)
     {
         $dep = Deposit::where('reference', $reference)
-            ->where('user_id', Auth::id())
+            ->where('user_id', \Auth::id())
             ->firstOrFail();
 
         return response()->json($dep);
