@@ -10,24 +10,20 @@ class Deposit extends Model
     use HasUuids;
 
     protected $fillable = [
-        'user_id',
-        'method',   // 'bank_transfer' | 'wallet'
-        'amount',   // cents (int)
-        'fee',      // cents (int)
-        'net',      // cents (int)
-        'status',   // 'pending' | 'succeeded' | 'failed'
-        'reference',
+        'user_id','method','amount','fee','net','status',
+        'reference','stripe_pi_id','metadata',
     ];
 
     protected $casts = [
-        'amount' => 'integer',
-        'fee'    => 'integer',
-        'net'    => 'integer',
+        'amount'   => 'integer', // cents
+        'fee'      => 'integer', // cents
+        'net'      => 'integer', // cents
+        'metadata' => 'array',
     ];
 
     // Hide internal pointers from API responses if you prefer
     protected $hidden = [
-        'user_id',
+        'user_id', 'stripe_pi_id',
     ];
 
     public function user()

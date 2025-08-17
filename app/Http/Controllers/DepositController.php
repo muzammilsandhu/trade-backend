@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Stripe\StripeClient;
 
 class DepositController extends Controller
 {
@@ -17,15 +18,13 @@ class DepositController extends Controller
     {
         $data = $req->validate([
             'amount' => ['required','numeric','min:10','max:100000'], // USD
-            // card removed:
-            'method' => ['required', Rule::in(['bank_transfer','wallet'])],
+            'method' => ['required', Rule::in(['card','bank_transfer','wallet'])],
         ]);
 
         /** @var User $user */
         $user = Auth::user();
 
-        // Wallet top-up is admin/system only
-        if ($data['method'] === 'wallet' && !$user->isAdmin()) {
+        if ($data['method'] === 'wallet' && !($user->is_admin ?? false)) {
             abort(403, 'Wallet top-up not allowed.');
         }
 
@@ -46,7 +45,35 @@ class DepositController extends Controller
             'reference' => $reference,
         ]);
 
-        // ---- Bank transfer flow ----
+        if ($data['method'] === 'card') {
+            $stripe = new StripeClient(config('services.stripe.secret'));
+            $idempotencyKey = 'dep_'.$deposit->id;
+
+            $pi = $stripe->paymentIntents->create([
+                'amount'   => $amountCents,
+                'currency' => 'usd',
+                'automatic_payment_methods' => ['enabled' => true],
+                'metadata' => [
+                    'deposit_id' => (string) $deposit->id,
+                    'user_id'    => (string) $user->id,
+                    'reference'  => $reference,
+                ],
+            ], ['idempotency_key' => $idempotencyKey]);
+
+            $deposit->update(['stripe_pi_id' => $pi->id]);
+
+            return response()->json([
+                'id'            => $reference,
+                'method'        => 'card',
+                'amount'        => $amountUsd,
+                'fee'           => $feeCents / 100,
+                'net'           => $netCents / 100,
+                'eta'           => Dep::eta('card'),
+                'client_secret' => $pi->client_secret,
+                'instructions'  => 'Complete payment with your card.',
+            ]);
+        }
+
         if ($data['method'] === 'bank_transfer') {
             return response()->json([
                 'id'           => $reference,
@@ -75,18 +102,18 @@ We will credit your balance once received.",
             ]);
         }
 
-        // ---- Wallet top-up (admin/system only, instant) ----
+        // Internal instant top‑up (admin/system only)
         DB::transaction(function () use ($user, $deposit, $reference) {
-            $user->increment('balance', (int) $deposit->net);
+            $user->increment('balance', (int)$deposit->net);
 
             Transaction::create([
                 'user_id'      => $user->id,
                 'time'         => now(),
                 'type'         => 'deposit',
                 'method'       => 'wallet',
-                'amount_cents' => (int) $deposit->net,
+                'amount_cents' => (int)$deposit->net,
                 'status'       => 'completed',
-                'note'         => 'Wallet top-up ' . $reference,
+                'note'         => 'Wallet top‑up '.$reference,
             ]);
 
             $deposit->update(['status' => 'succeeded']);
@@ -99,14 +126,14 @@ We will credit your balance once received.",
             'fee'          => $deposit->fee / 100,
             'net'          => $deposit->net / 100,
             'eta'          => Dep::eta('wallet'),
-            'instructions' => 'Wallet top-up successful.',
+            'instructions' => 'Wallet top‑up successful.',
         ]);
     }
 
     public function show(string $reference)
     {
         $dep = Deposit::where('reference', $reference)
-            ->where('user_id', Auth::id())
+            ->where('user_id', \Auth::id())
             ->firstOrFail();
 
         return response()->json($dep);
