@@ -7,12 +7,13 @@ use App\Http\Controllers\FinancialController;
 use App\Http\Controllers\PositionsController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\TradeController;
-use App\Http\Controllers\StripeWebhookController;
-use App\Http\Controllers\PayoutProfileController;
+use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserAdminController;
 
 Route::post('register', [AuthController::class, 'register']);
 Route::post('login',    [AuthController::class, 'login']);
+
+Route::post('/webhooks/safepay', [TransactionController::class, 'webhook']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('me', [AuthController::class, 'me']);
@@ -24,19 +25,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('financial', [FinancialController::class, 'index']); 
     Route::get('positions', [PositionsController::class, 'index']);
     Route::get('activity',  [ActivityController::class, 'index']);
-    Route::post('trade',    [TradeController::class, 'store']); 
 
-    Route::get('payout-profile', [PayoutProfileController::class, 'show']);
-Route::put('payout-profile', [PayoutProfileController::class, 'upsert']);
+    Route::post('/checkout/safepay', [TransactionController::class, 'create']);
+    Route::get('/transactions/{reference}', [TransactionController::class, 'show']);
 
-// Admin-only endpoints
+
     Route::middleware('admin')->group(function () {
         Route::get('admin/users', [UserAdminController::class, 'index']);
         Route::patch('admin/users/{id}/toggle-active', [UserAdminController::class, 'toggleActive']);
     });
 });
-
-
-// Stripe webhook must be public (Stripe cannot send auth)
-// Add a signature check inside the controller.
-Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);
