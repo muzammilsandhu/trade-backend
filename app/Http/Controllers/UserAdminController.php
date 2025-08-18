@@ -59,12 +59,10 @@ public function toggleActive(string $id)
 
     public function updateBalance(Request $req, string $id)
 {
-    $data = $req->validate([
-        'balance' => 'required|integer|min:0',   
-    ]);
+   $data = $req->validate(['balance' => 'required|numeric|min:0']);
 
     $u = User::findOrFail($id);
-    $u->balance = $data['balance'];
+    $u->balance = number_format((float)$data['balance'], 2, '.', '');
     $u->save();
 
     return $u->only(['id','name','email','role','active','balance','credit_score','created_at']);

@@ -38,7 +38,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'active'            => 'boolean', 
-            'balance'           => 'integer',
+            'balance'           => 'decimal:2',
             'credit_score'      => 'integer',
         ];
     }
@@ -60,5 +60,10 @@ class User extends Authenticatable
             $qq->where('name', 'like', "%{$term}%")
                ->orWhere('email', 'like', "%{$term}%");
         });
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(Transaction::class);
     }
 }
