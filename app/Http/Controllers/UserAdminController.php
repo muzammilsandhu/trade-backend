@@ -23,14 +23,29 @@ class UserAdminController extends Controller
 
 
     // PATCH /api/admin/users/{id}/toggle-active
-    public function toggleActive(string $id)
-    {
-        $u = User::findOrFail($id);
-        $u->active = !$u->active;
-        $u->save();
+public function toggleActive(string $id)
+{
+    $u = User::findOrFail($id);
 
-        return $u->only(['id','name','email','role','active','created_at']);
+    // Optional protections
+    if ($u->role === 'admin' && User::where('role','admin')->where('active',true)->count() === 1 && $u->active) {
+        return response()->json(['message' => 'Cannot disable the last active admin.'], 422);
     }
+    if (auth()->id() === $u->id && $u->role === 'admin') {
+        return response()->json(['message' => 'Admins cannot disable themselves.'], 422);
+    }
+
+    $u->active = !$u->active;
+    $u->save();
+
+    // If we just disabled, revoke all tokens so the user is logged out everywhere
+    if (!$u->active) {
+        $u->tokens()->delete();
+    }
+
+    return $u->only(['id','name','email','role','active','created_at']);
+}
+
 
     // GET /api/admin/users/by-role/{role}
     public function getUsersByRole($role)
