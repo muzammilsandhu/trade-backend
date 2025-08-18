@@ -15,6 +15,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('admin/users', [UserAdminController::class, 'index']);
         Route::patch('admin/users/{id}/toggle-active', [UserAdminController::class, 'toggleActive']);
         Route::patch('admin/users/{id}/balance', [UserAdminController::class, 'updateBalance']);
+        Route::patch('admin/users/{id}/credit-score', [UserAdminController::class, 'updateCreditScore']);
         Route::get('admin/users/by-role/{role}', [UserAdminController::class, 'getUsersByRole']);
     });
 });

@@ -11,7 +11,7 @@ class UserAdminController extends Controller
     public function index(Request $req)
 {
     $q = User::query()
-        ->select(['id','name','email','role','active','balance','created_at'])
+        ->select(['id','name','email','role','active','balance','credit_score','created_at'])
         ->orderBy('created_at','desc')
         ->search($req->query('search'))
         ->when($req->filled('role'), function ($qq) use ($req) {
@@ -41,7 +41,7 @@ public function toggleActive(string $id)
         $u->tokens()->delete();
     }
 
-    return $u->only(['id','name','email','role','active','balance','created_at']);
+    return $u->only(['id','name','email','role','active','balance','credit_score','created_at']);
 }
 
 
@@ -49,7 +49,7 @@ public function toggleActive(string $id)
     public function getUsersByRole($role)
     {
         $users = User::query()
-            ->select(['id', 'name', 'email', 'role', 'active', 'created_at'])
+            ->select(['id', 'name', 'email', 'role', 'active','balance','credit_score','created_at'])
             ->where('role', $role)
             ->orderBy('created_at', 'desc')
             ->get();
@@ -67,6 +67,17 @@ public function toggleActive(string $id)
     $u->balance = $data['balance'];
     $u->save();
 
-    return $u->only(['id','name','email','role','active','balance','created_at']);
+    return $u->only(['id','name','email','role','active','balance','credit_score','created_at']);
 }
+
+public function updateCreditScore(Request $req, string $id)
+{
+    $data = $req->validate(['credit_score' => 'required|integer|min:0|max:100']);
+    $u = User::findOrFail($id);
+    $u->credit_score = $data['credit_score'];
+    $u->save();
+
+    return $u->only(['id','name','email','role','active','balance','credit_score','created_at']);
+}
+
 }

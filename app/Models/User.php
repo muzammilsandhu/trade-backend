@@ -17,12 +17,14 @@ class User extends Authenticatable
         'password',
         'role',
         'active', 
-        'balance'
+        'balance',
+        'credit_score',
     ];
     protected $attributes = [
         'role'   => 'user',
         'active' => true,
         'balance'=> 0, 
+        'credit_score' => 100,
     ];
 
     protected $hidden = [
@@ -37,6 +39,7 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'active'            => 'boolean', 
             'balance'           => 'integer',
+            'credit_score'      => 'integer',
         ];
     }
 

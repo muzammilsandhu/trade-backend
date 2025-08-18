@@ -32,7 +32,7 @@ class AuthController extends Controller
         $token = $user->createToken('api')->plainTextToken;
 
         return response()->json([
-            'user'  => $user->only(['id','name','email','role','active','balance','created_at']),
+            'user'  => $user->only(['id','name','email','role','active','balance','credit_score','created_at']),
             'token' => $token,
         ], 201);
     }
@@ -58,7 +58,7 @@ class AuthController extends Controller
     }
 
         return response()->json([
-            'user'  => $user->only(['id','name','email','role','active','balance','created_at']),
+            'user'  => $user->only(['id','name','email','role','active','balance','credit_score','created_at']),
             'token' => $token,
         ]);
     }
@@ -68,7 +68,7 @@ class AuthController extends Controller
         $u = $r->user();
 
         return response()->json(
-            $u ? $u->only(['id','name','email','role','active','balance','created_at']) : null
+            $u ? $u->only(['id','name','email','role','active','balance','credit_score','created_at']) : null
         );
     }
 
