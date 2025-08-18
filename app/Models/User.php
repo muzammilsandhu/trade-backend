@@ -11,45 +11,37 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    /** Mass-assignable fields */
-    protected $fillable = [
+        protected $fillable = [
         'name',
         'email',
         'password',
         'role',
-        'active',           // ← add this
+        'active', 
     ];
-
-    /** Default attribute values (useful when creating users programmatically) */
     protected $attributes = [
         'role'   => 'user',
         'active' => true,
     ];
 
-    /** Hidden when serialized */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /** Casts */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
-            'active'            => 'boolean', // ← add this
-            // 'role'            => RoleEnum::class, // optional if you add a PHP enum later
+            'active'            => 'boolean', 
         ];
     }
 
-    /** Helpers */
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
-    /** Scopes */
     public function scopeActive($q)
     {
         return $q->where('active', true);

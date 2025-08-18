@@ -13,7 +13,7 @@ class UserAdminController extends Controller
         $q = User::query()
             ->select(['id','name','email','role','active','created_at'])
             ->orderBy('created_at','desc')
-            ->search($req->query('search')); // uses your scope
+            ->search($req->query('search')); 
 
         return $q->get(); // array (simple)
     }

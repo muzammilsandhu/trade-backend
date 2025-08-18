@@ -14,7 +14,7 @@ class AuthController extends Controller
             'name'     => 'required|string',
             'email'    => 'required|email|unique:users',
             'password' => 'required|string|min:6',
-            'role'     => 'in:user,admin', // optional
+            'role'     => 'in:user,admin',
         ]);
 
         $user = User::create([
@@ -51,10 +51,11 @@ class AuthController extends Controller
             return response()->json(['message' => 'Account disabled'], 403);
         }
 
-        // Optional: revoke previous tokens to keep one active session
-        // $user->tokens()->delete();
-
+        try {
         $token = $user->createToken('api')->plainTextToken;
+    } catch (\Exception $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
 
         return response()->json([
             'user'  => $user->only(['id','name','email','role','active','created_at']),
