@@ -11,7 +11,7 @@ class UserAdminController extends Controller
     public function index(Request $req)
 {
     $q = User::query()
-        ->select(['id','name','email','role','active','created_at'])
+        ->select(['id','name','email','role','active','balance','created_at'])
         ->orderBy('created_at','desc')
         ->search($req->query('search'))
         ->when($req->filled('role'), function ($qq) use ($req) {
@@ -27,7 +27,6 @@ public function toggleActive(string $id)
 {
     $u = User::findOrFail($id);
 
-    // Optional protections
     if ($u->role === 'admin' && User::where('role','admin')->where('active',true)->count() === 1 && $u->active) {
         return response()->json(['message' => 'Cannot disable the last active admin.'], 422);
     }
@@ -38,12 +37,11 @@ public function toggleActive(string $id)
     $u->active = !$u->active;
     $u->save();
 
-    // If we just disabled, revoke all tokens so the user is logged out everywhere
     if (!$u->active) {
         $u->tokens()->delete();
     }
 
-    return $u->only(['id','name','email','role','active','created_at']);
+    return $u->only(['id','name','email','role','active','balance','created_at']);
 }
 
 
@@ -58,4 +56,17 @@ public function toggleActive(string $id)
 
         return $users;
     }
+
+    public function updateBalance(Request $req, string $id)
+{
+    $data = $req->validate([
+        'balance' => 'required|integer|min:0',   
+    ]);
+
+    $u = User::findOrFail($id);
+    $u->balance = $data['balance'];
+    $u->save();
+
+    return $u->only(['id','name','email','role','active','balance','created_at']);
+}
 }

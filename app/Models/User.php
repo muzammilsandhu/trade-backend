@@ -17,10 +17,12 @@ class User extends Authenticatable
         'password',
         'role',
         'active', 
+        'balance'
     ];
     protected $attributes = [
         'role'   => 'user',
         'active' => true,
+        'balance'=> 0, 
     ];
 
     protected $hidden = [
@@ -34,6 +36,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'active'            => 'boolean', 
+            'balance'           => 'integer',
         ];
     }
 
