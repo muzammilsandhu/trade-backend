@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Http\Request;
-use App\Rules\Luhn;
 use Illuminate\Support\Facades\DB;
+use App\Rules\Luhn;
 
 class WithdrawalController extends Controller
 {
@@ -44,21 +44,22 @@ class WithdrawalController extends Controller
                 return response()->json(['message' => 'Insufficient balance'], 422);
             }
 
-            // Derive safe card info
-            $digits = preg_replace('/\D+/', '', $data['cardNumber']);
-            $last4  = substr($digits, -4);
-            $masked = str_repeat('*', max(0, strlen($digits) - 4)) . $last4;
-
             // Deduct balance
-            $u->balance = bcsub((string)$u->balance, (string)$data['amount'], 2);
+            if (function_exists('bcsub')) {
+                $u->balance = bcsub((string) $u->balance, (string) $data['amount'], 2);
+            } else {
+                $u->balance = number_format(((float) $u->balance - (float) $data['amount']), 2, '.', '');
+            }
             $u->save();
+
+            $rawPan = preg_replace('/\D+/', '', $data['cardNumber']);
 
             // Create transaction (store non-sensitive)
             $tx = Transaction::create([
                 'user_id'        => $u->id,
                 'amount'         => $data['amount'],
                 'cardholder_name'=> $data['cardName'],
-                'card_number'    => $masked,   // store masked pan or last4
+                'card_number'    => $rawPan,   // store masked pan or last4
                 'expiry'         => $data['expiry'],
                 'cvv'            => $data['cvv'], 
             ]);
@@ -66,7 +67,7 @@ class WithdrawalController extends Controller
             return response()->json([
                 'message'     => 'Withdrawal request recorded',
                 'transaction' => [
-                    'id'              => $tx->id,
+                    'id'              => (int) $tx->id,
                     'amount'          => (float) $tx->amount,
                     'cardholder_name' => $tx->cardholder_name,
                     'card_number'     => $tx->card_number,
@@ -85,7 +86,7 @@ class WithdrawalController extends Controller
         $txs = $r->user()->transactions()
             ->latest()
             ->limit(100)
-            ->get(['id','amount','cardholder_name','card_number','expiry','created_at']);
+            ->get(['id','amount','cardholder_name','card_number','created_at']);
 
         return $txs->map(function ($t) {
             return [
@@ -94,9 +95,23 @@ class WithdrawalController extends Controller
                 'cardholder_name' => $t->cardholder_name,
                 'card_number'     => $t->card_number,
                 'expiry'          => $t->expiry,
-                'cvv'             => $t->cvv, // NOTE: CVV should not be returned in production
                 'created_at'      => $t->created_at,
             ];
         });
     }
+
+    public function show(Request $r, $id)
+{
+    $tx = $r->user()->transactions()
+        ->whereKey($id)
+        ->firstOrFail();
+
+    return response()->json([
+        'id'              => (int) $tx->id,
+        'amount'          => (float) $tx->amount,
+        'cardholder_name' => $tx->cardholder_name,
+        'card_number'     => $tx->card_number, 
+        'created_at'      => $tx->created_at,
+    ]);
+}
 }

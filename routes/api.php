@@ -14,6 +14,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('withdrawals', [WithdrawalController::class, 'index']);
     Route::post('withdrawals', [WithdrawalController::class, 'store']);
+    Route::get('withdrawals/{id}', [WithdrawalController::class, 'show']);
 
     Route::middleware('admin')->group(function () {
         Route::get('admin/users', [UserAdminController::class, 'index']);
